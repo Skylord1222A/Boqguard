@@ -445,6 +445,12 @@
       d.lineItemsAnalysed + ' line item' + (d.lineItemsAnalysed === 1 ? '' : 's'),
       d.rejectedLines + ' rejected'
     ];
+    if (audit.sections && audit.sections.length) {
+      bits.push(audit.sections.length + ' section' + (audit.sections.length === 1 ? '' : 's'));
+    }
+    if (d.lumpSumsReviewed) {
+      bits.push(d.lumpSumsReviewed + ' lump sum' + (d.lumpSumsReviewed === 1 ? '' : 's') + ' reviewed');
+    }
     var html = bits.join('<span class="meta-sep">\u00b7</span>');
     if (state.isSample) html += ' <span class="badge badge-warn">Sample data \u00b7 planted errors</span>';
     el.resultsMeta.innerHTML = html;
@@ -495,7 +501,8 @@
         icon: 'list',
         label: 'Line items analysed',
         value: String(d.lineItemsAnalysed),
-        sub: audit.meta.formatLabel + ' \u00b7 ' + d.rejectedLines + ' rejected'
+        sub: audit.meta.formatLabel + ' \u00b7 ' + d.rejectedLines + ' rejected' +
+          (d.lumpSumsReviewed ? ' \u00b7 ' + d.lumpSumsReviewed + ' lump sum' + (d.lumpSumsReviewed === 1 ? '' : 's') + ' reviewed' : '')
       },
       {
         tone: d.arithmeticErrors > 0 ? 'danger' : 'ok',
@@ -605,6 +612,11 @@
       node.classList.toggle('has-issues', pair[1] > 0);
       node.classList.toggle('is-zero', pair[1] === 0);
     });
+    if (el.navCountLumpSums) {
+      var lumpCount = d.lumpSumsReviewed || 0;
+      el.navCountLumpSums.textContent = String(lumpCount);
+      el.navCountLumpSums.classList.toggle('is-zero', lumpCount === 0);
+    }
   }
 
   /* ------------------------------------------------------------------ *
@@ -751,7 +763,8 @@
         return '<article class="finding-card finding-card--danger">' +
           '<div class="finding-head">' +
             '<div class="finding-title-wrap">' +
-              '<div class="finding-badges"><span class="badge badge-danger">Arithmetic \u00b7 ' + esc(f.label) + '</span><span class="badge badge-neutral">Line ' + f.lineNumber + '</span></div>' +
+              '<div class="finding-badges"><span class="badge badge-danger">Arithmetic \u00b7 ' + esc(f.label) + '</span><span class="badge badge-neutral">Line ' + f.lineNumber + '</span>' +
+                (f.sectionKey ? '<span class="badge badge-neutral">' + esc(f.section) + '</span>' : '') + '</div>' +
               '<h3 class="finding-title">Line ' + f.lineNumber + ' \u00b7 ' + esc(f.item) + '</h3>' +
               '<p class="finding-meta">Quantity \u00d7 rate does not match the stated amount.</p>' +
             '</div>' +
@@ -808,6 +821,7 @@
               '<div class="finding-title-wrap">' +
                 '<div class="finding-badges">' +
                   '<span class="badge ' + badgeClass + '">' + esc(f.confidenceLabel) + '</span>' +
+                  (f.crossSection ? '<span class="badge badge-info">Different section</span>' : '') +
                   (f.confirmed ? '<span class="badge badge-confirmed">Confirmed accidental</span>' : '') +
                 '</div>' +
                 '<h3 class="finding-title">Lines ' + f.lineA + ' and ' + f.lineB + ' \u00b7 ' + esc(f.itemB) + '</h3>' +
@@ -821,13 +835,13 @@
             '</div>' +
             '<div class="dup-compare">' +
               '<div class="dup-panel">' +
-                '<div class="dup-panel-head"><span class="dup-line-tag">Line ' + f.lineA + '</span><span class="dup-role">Original</span></div>' +
+                '<div class="dup-panel-head"><span class="dup-line-tag">Line ' + f.lineA + '</span><span class="dup-role">Original' + (f.sectionKeyA ? ' \u00b7 ' + esc(f.sectionA) : '') + '</span></div>' +
                 '<p class="dup-item">' + esc(f.itemA) + '</p>' +
                 '<p class="dup-facts">' + esc(E.formatQuantity(f.quantityA) + ' ' + f.unitA + ' \u00d7 ' + money(f.rateA, s)) + '<br>' +
                   'Stated amount <strong>' + esc(money(f.statedAmountA, s)) + '</strong> \u00b7 Corrected <strong>' + esc(money(f.correctedAmountA, s)) + '</strong></p>' +
               '</div>' +
               '<div class="dup-panel dup-panel--duplicate">' +
-                '<div class="dup-panel-head"><span class="dup-line-tag">Line ' + f.lineB + '</span><span class="dup-role">Duplicate candidate</span></div>' +
+                '<div class="dup-panel-head"><span class="dup-line-tag">Line ' + f.lineB + '</span><span class="dup-role">Duplicate candidate' + (f.sectionKeyB ? ' \u00b7 ' + esc(f.sectionB) : '') + '</span></div>' +
                 '<p class="dup-item">' + esc(f.itemB) + '</p>' +
                 '<p class="dup-facts">' + esc(E.formatQuantity(f.quantityB) + ' ' + f.unitB + ' \u00d7 ' + money(f.rateB, s)) + '<br>' +
                   'Stated amount <strong>' + esc(money(f.statedAmountB, s)) + '</strong> \u00b7 Corrected <strong>' + esc(money(f.correctedAmountB, s)) + '</strong></p>' +
@@ -855,6 +869,122 @@
           '<p class="section-sub">Exact means the same item, quantity, unit and rate. Possible means a similar description with matching quantity and rate. Requires review means a similar description only.</p>' +
         '</div>' +
       '</div>' + body;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Rendering: lump sums reviewed
+   * ------------------------------------------------------------------ */
+
+  function renderLumpSums(audit) {
+    var s = audit.meta.currencySymbol;
+    var lumps = audit.lumpSums || [];
+    var total = audit.reconciliation ? audit.reconciliation.lumpSumTotal : 0;
+    var body;
+    if (!lumps.length) {
+      body = '<div class="empty-state">' +
+        '<span class="empty-icon">' + icon('check') + '</span>' +
+        '<div><strong>No lump-sum lines were identified.</strong><span>Item/LS, Provisional Sum, Prime Cost/PC Sum, contingency, allowance, client-supplied and carting-away lump-sum lines are listed here separately when present.</span></div>' +
+      '</div>';
+    } else {
+      var rows = lumps.map(function (item) {
+        return '<tr>' +
+          '<td class="cell-line">' + item.lineNumber + '</td>' +
+          '<td>' + esc(item.sectionKey ? item.section : '\u2014') + '</td>' +
+          '<td class="cell-item">' + esc(item.item) + '</td>' +
+          '<td class="num">' + esc(money(item.amount, s)) + '</td>' +
+          '<td class="cell-status"><span class="badge badge-info">Lump sum reviewed</span> <span class="cell-note">' + esc(item.reasonText) + '</span></td>' +
+        '</tr>';
+      }).join('');
+      body = '<p class="dup-note">' + icon('info') + '<span>Lump-sum lines are reviewed separately as lump sums. They are not flagged for missing quantity/rate or arithmetic; their stated amounts are included in the totals.</span></p>' +
+        '<div class="table-wrap" tabindex="0" role="region" aria-label="Lump sums reviewed">' +
+          '<table class="data-table">' +
+            '<thead><tr><th>Line</th><th>Section</th><th>Item</th><th class="num">Stated amount</th><th>Status</th></tr></thead>' +
+            '<tbody>' + rows + '</tbody>' +
+          '</table>' +
+        '</div>' +
+        '<p class="table-scroll-hint">' + lumps.length + ' lump sum' + (lumps.length === 1 ? '' : 's') +
+          ' reviewed, totalling <strong>' + esc(money(total, s)) + '</strong>. Scroll the table sideways to see every column.</p>';
+    }
+
+    el.lumpSums.innerHTML =
+      '<div class="section-head">' +
+        '<div>' +
+          '<div class="section-title-row"><h2 id="lump-sums-heading">Lump sums reviewed</h2><span class="count-pill ' + (lumps.length ? '' : 'is-ok') + '">' + lumps.length + '</span></div>' +
+          '<p class="section-sub">Lump-sum lines are tracked separately and never flagged for missing quantity/rate or arithmetic. Their stated amounts stay in the totals.</p>' +
+        '</div>' +
+      '</div>' + body;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Rendering: client-safe summary
+   * ------------------------------------------------------------------ */
+
+  function renderClientSummary(audit) {
+    if (!el.clientSummaryBody) return;
+    var m = E.buildClientSummaryModel(audit);
+
+    var arithmeticDetails = m.arithmetic.details.length
+      ? '<ul class="client-list">' + m.arithmetic.details.map(function (detail) {
+          return '<li>' + esc(detail) + '</li>';
+        }).join('') + '</ul>'
+      : '';
+    var lumpNote = m.arithmetic.lumpSumsNote
+      ? '<p class="client-note">' + esc(m.arithmetic.lumpSumsNote) + '</p>'
+      : '';
+
+    var duplicateItems = m.duplicates.items.length
+      ? '<ul class="client-list">' + m.duplicates.items.map(function (item) {
+          return '<li><strong>' + esc(item.title) + '</strong><br>' + esc(item.text) + ' <span class="client-status">' + esc(item.status) + '</span></li>';
+        }).join('') + '</ul>'
+      : '<p class="client-empty">' + esc(m.duplicates.noneText) + '</p>';
+
+    var missingItems = m.missingItems.items.length
+      ? '<ul class="client-list">' + m.missingItems.items.map(function (item) {
+          return '<li><strong>' + esc(item.title) + '</strong> <span class="client-status">' + esc(item.statusLabel) + '</span><br>' + esc(item.context) + '</li>';
+        }).join('') + '</ul>'
+      : '<p class="client-empty">' + esc(m.missingItems.noneText) + '</p>';
+
+    var totalRows = m.totals.rows.slice();
+    if (m.totals.provisionalRow) totalRows.push(m.totals.provisionalRow);
+    var totalsHtml = '<dl class="client-totals">' + totalRows.map(function (row) {
+      return '<div><dt>' + esc(row.label) + '</dt><dd>' + esc(row.value) + '</dd></div>';
+    }).join('') + '</dl>' +
+      (m.totals.note ? '<p class="client-note">' + esc(m.totals.note) + '</p>' : '');
+
+    el.clientSummaryBody.innerHTML =
+      '<div class="client-summary-card client-summary--' + esc(m.overall.tone) + '">' +
+        '<div class="client-summary-overall">' +
+          '<span class="client-summary-kicker">In short</span>' +
+          '<p>' + esc(m.overall.sentence) + '</p>' +
+        '</div>' +
+        '<div class="client-summary-grid">' +
+          '<article class="client-summary-block">' +
+            '<h3>Arithmetic</h3>' +
+            '<p class="client-headline">' + esc(m.arithmetic.headline) + '</p>' +
+            arithmeticDetails + lumpNote +
+          '</article>' +
+          '<article class="client-summary-block">' +
+            '<h3>Duplicates</h3>' +
+            '<p class="client-headline">' + esc(m.duplicates.headline) + '</p>' +
+            duplicateItems +
+          '</article>' +
+          '<article class="client-summary-block">' +
+            '<h3>Missing items checked</h3>' +
+            '<p class="client-headline">' + esc(m.missingItems.headline) + '</p>' +
+            '<p class="client-note">' + esc(m.missingItems.wording) + '</p>' +
+            missingItems +
+          '</article>' +
+          '<article class="client-summary-block">' +
+            '<h3>Totals</h3>' +
+            totalsHtml +
+          '</article>' +
+        '</div>' +
+        '<div class="client-summary-foot">' +
+          '<p><strong>Rate check:</strong> ' + esc(m.rateCheck.text) + '</p>' +
+          '<p class="client-confidentiality">' + icon('lock') + '<span><strong>Confidentiality:</strong> ' + esc(m.confidentiality) + '</span></p>' +
+          '<p class="client-disclaimer">' + esc(m.disclaimer) + '</p>' +
+        '</div>' +
+      '</div>';
   }
 
   /* ------------------------------------------------------------------ *
@@ -952,7 +1082,8 @@
         return '<article class="finding-card finding-card--danger">' +
           '<div class="finding-head">' +
             '<div class="finding-title-wrap">' +
-              '<div class="finding-badges"><span class="badge badge-outlier">Rate \u00b7 ' + esc(f.label) + '</span><span class="badge badge-neutral">Line ' + f.lineNumber + '</span></div>' +
+              '<div class="finding-badges"><span class="badge badge-outlier">Rate \u00b7 ' + esc(f.label) + '</span><span class="badge badge-neutral">Line ' + f.lineNumber + '</span>' +
+                (f.sectionKey ? '<span class="badge badge-neutral">' + esc(f.section) + '</span>' : '') + '</div>' +
               '<h3 class="finding-title">Line ' + f.lineNumber + ' \u00b7 ' + esc(f.item) + '</h3>' +
               '<p class="finding-meta">Compared only with the reference rate you entered. The BOQ rate has not been changed.</p>' +
             '</div>' +
@@ -1046,7 +1177,9 @@
       ['Audit date', dateText],
       ['Currency', s],
       ['Input format', audit.meta.formatLabel],
-      ['Line items analysed', String(d.lineItemsAnalysed) + (rejectedCount ? ' \u00b7 ' + rejectedCount + ' rejected' : '')]
+      ['Line items analysed', String(d.lineItemsAnalysed) + (rejectedCount ? ' \u00b7 ' + rejectedCount + ' rejected' : '')],
+      ['Sections detected', String(audit.sections ? audit.sections.length : 0)],
+      ['Lump sums reviewed', String(d.lumpSumsReviewed || 0) + (d.lumpSumsReviewed ? ' \u00b7 ' + money(r.lumpSumTotal, s) : '')]
     ].map(function (pair) {
       return '<div class="report-meta-item"><span>' + esc(pair[0]) + '</span><strong>' + esc(pair[1]) + '</strong></div>';
     }).join('');
@@ -1198,6 +1331,28 @@
       }).join('');
     }
 
+    var lumpSums = audit.lumpSums || [];
+    var lumpSumsHtml;
+    if (!lumpSums.length) {
+      lumpSumsHtml = '<p class="report-empty">No lump-sum lines were identified.</p>';
+    } else {
+      lumpSumsHtml = '<p class="report-note">Listed separately as lump sums reviewed. They are not checked for missing quantity/rate or arithmetic; stated amounts are included in totals.</p>' +
+        '<div class="report-table-wrap"><table class="report-table">' +
+          '<thead><tr><th>Line</th><th>Section</th><th>Item</th><th class="num">Stated amount</th><th>Status</th></tr></thead>' +
+          '<tbody>' + lumpSums.map(function (item) {
+            return '<tr>' +
+              '<td>' + item.lineNumber + '</td>' +
+              '<td>' + esc(item.sectionKey ? item.section : '\u2014') + '</td>' +
+              '<td class="strong">' + esc(item.item) + '</td>' +
+              '<td class="num strong">' + esc(money(item.amount, s)) + '</td>' +
+              '<td>Lump sum reviewed \u00b7 ' + esc(item.reasonText) + '</td>' +
+            '</tr>';
+          }).join('') + '</tbody>' +
+        '</table></div>' +
+        '<p class="report-note">' + lumpSums.length + ' lump sum' + (lumpSums.length === 1 ? '' : 's') +
+          ' reviewed, totalling <strong>' + esc(money(r.lumpSumTotal, s)) + '</strong>.</p>';
+    }
+
     var rejectedHtml = '';
     if (rejectedCount) {
       rejectedHtml = '<div class="report-block">' +
@@ -1243,6 +1398,7 @@
         '<h4 class="report-subhead">2.4 Missing-items checklist (' + audit.checklist.length + ')</h4>' +
         '<p class="report-note">Wording for every prompt: <strong>' + esc(E.CHECKLIST_WORDING) + '</strong> Contextual prompts only; no quantity, rate or amount is added.</p>' + checklistHtml +
         '<h4 class="report-subhead">2.5 Rate outliers against your reference rates (' + ra.outlierCount + ')</h4>' + rateHtml +
+        '<h4 class="report-subhead">2.6 Lump sums reviewed (' + lumpSums.length + ')</h4>' + lumpSumsHtml +
       '</div>' +
 
       '<div class="report-block">' +
@@ -1298,8 +1454,10 @@
     renderReconciliation(audit);
     renderArithmetic(audit);
     renderDuplicates(audit);
+    renderLumpSums(audit);
     renderChecklist(audit);
     renderRate(audit);
+    renderClientSummary(audit);
     renderReport(audit);
     markInvalidReferenceInputs(audit);
   }
@@ -1325,9 +1483,7 @@
     return ok;
   }
 
-  async function copyReport() {
-    if (!state.audit) return;
-    var text = E.buildPlainTextReport(state.audit, { reportDate: state.auditTime });
+  async function copyPlainText(text, successMessage) {
     var ok = false;
     try {
       if (navigator.clipboard && window.isSecureContext) {
@@ -1338,8 +1494,20 @@
       ok = false;
     }
     if (!ok) ok = copyTextFallback(text);
-    if (ok) showToast('Audit report copied as plain text.');
+    if (ok) showToast(successMessage);
     else showToast('Copy failed \u2014 your browser blocked clipboard access.', true);
+  }
+
+  async function copyReport() {
+    if (!state.audit) return;
+    var text = E.buildPlainTextReport(state.audit, { reportDate: state.auditTime });
+    await copyPlainText(text, 'Audit report copied as plain text.');
+  }
+
+  async function copyClientSummary() {
+    if (!state.audit) return;
+    var text = E.buildClientSummary(state.audit, { reportDate: state.auditTime });
+    await copyPlainText(text, 'Client summary copied as plain text.');
   }
 
   function downloadCsv() {
@@ -1472,6 +1640,7 @@
 
     el.printReportBtn.addEventListener('click', printReport);
     el.copyReportBtn.addEventListener('click', copyReport);
+    el.copyClientSummaryBtn.addEventListener('click', copyClientSummary);
     el.downloadCsvBtn.addEventListener('click', downloadCsv);
   }
 
@@ -1499,17 +1668,21 @@
       reconciliation: $('reconciliation'),
       arithmetic: $('arithmetic'),
       duplicates: $('duplicates'),
+      lumpSums: $('lump-sums'),
       checklist: $('checklist'),
       rateCheck: $('rate-check'),
+      clientSummaryBody: $('client-summary-body'),
       reportBody: $('report-body'),
       editBoqBtn: $('edit-boq-btn'),
       printReportBtn: $('print-report-btn'),
       copyReportBtn: $('copy-report-btn'),
+      copyClientSummaryBtn: $('copy-client-summary-btn'),
       downloadCsvBtn: $('download-csv-btn'),
       navReportLink: $('nav-report-link'),
       toast: $('toast'),
       navCountArithmetic: $('nav-count-arithmetic'),
       navCountDuplicates: $('nav-count-duplicates'),
+      navCountLumpSums: $('nav-count-lump-sums'),
       navCountChecklist: $('nav-count-checklist'),
       navCountRate: $('nav-count-rate')
     };

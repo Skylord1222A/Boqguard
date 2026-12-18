@@ -160,3 +160,57 @@ Complete. BOQGuard is implemented, documented and verified locally. No git commi
 ### Outcome
 
 Bugs fixed, tests extended and passing, hard-test suite passing. Changes committed and pushed to `origin/main`; the commit SHA is reported in the delivery note for this task.
+
+---
+
+## 2026-12-19 00:50:26 +01:00 — Tester feedback improvements
+
+- **Task:** Improve BOQGuard from 6 QS/engineer tester feedback: (1) track sections per line and make duplicates section-aware with exact cross-section matches marked requires review; (2) list lump-sum lines separately as lump sums reviewed and skip missing qty/rate/arithmetic checks; (3) add a confidentiality note that the BOQ is audited in the browser and not stored/shared; (4) add a client-safe plain-language summary view with arithmetic verified/errors, duplicates, missing items checked and totals; keep checks deterministic and sample findings unchanged; add tests for section duplicates and lump sums; run `node --test`; update README and NEXUS_LOG; commit and push if clean.
+- **Agent:** OpenCode coding agent
+- **Nexus model option:** Nexus Auto (`nexus-fireworks` / `auto`)
+- **Usage note:** No token, cost or usage figures are recorded here because none were measured or provided.
+- **Secrets:** No `.env`, key or password file was read.
+
+### Files changed
+
+- `lib/engine.js` — section header parsing and per-line section tracking; section-aware duplicate detection with cross-section exact matches marked `requires-review`; lump-sum parsing/review list and reconciliation inclusion; client-safe summary model and plain-text builder; confidentiality note in assumptions/client summary; plain-text report and annotated CSV include sections and lump sums.
+- `public/index.html` — visible confidentiality note; Lump sums reviewed and Client summary sections; sub-navigation links; copy client summary action; updated footer/report wording.
+- `public/app.js` — renders lump sums reviewed separately, renders the client-safe summary view, copy client summary action, section badges in findings, report lump-sums block and meta counts.
+- `public/styles.css` — confidentiality note and client-safe summary styles.
+- `test/engine.test.js` — tests for section tracking/duplicates, cross-section exact requires-review, lump sums, client-safe summary and report/CSV updates; corrected two malformed test fixtures from the in-progress work.
+- `test/server.test.js` — page assertion for confidentiality note and client summary/lump sums containers.
+- `README.md` — documented section-aware duplicates, lump-sum review rules, confidentiality note, client-safe summary view, API result fields and tests.
+- `NEXUS_LOG.md` — this entry.
+
+### What changed
+
+1. **Section headers and duplicates**
+   - Section header rows are detected and tracked per line (`section`, `sectionKey`, `sectionIndex`); repeated headers with the same normalised name reuse the section.
+   - Duplicates are compared only within the same section. Exact matches across different sections are marked `requires-review` with `crossSection: true` and a section-specific reason; similar descriptions across sections are not duplicates.
+   - Cross-section exact review prompts no longer suppress a same-section possible duplicate finding.
+
+2. **Lump-sum lines**
+   - Recognises Item/LS, Provisional Sum, Prime Cost/PC Sum, contingency, allowance, client-supplied/free-issue, carting away/cart away/carting off and lump-sum labels, plus unit `LS`/`Lump Sum`.
+   - Listed separately as `lumpSums` / **Lump sums reviewed**; missing quantity/rate and arithmetic mismatches are not flagged; stated amounts remain in reconciliation totals (b) and (c).
+   - Missing/invalid lump-sum amounts are rejected with line number and reason. Lump sums are not duplicate-checked but count as checklist description evidence.
+
+3. **Confidentiality note**
+   - Visible on the page: “your BOQ is audited in your browser — it is not stored or shared by BOQGuard.”
+   - Included in the client-safe summary and report assumptions/footer wording.
+
+4. **Client-safe summary view**
+   - New **Client summary** results section and **Copy client summary** action using `buildClientSummaryModel` / `buildClientSummary`.
+   - Covers arithmetic verified/errors, duplicates, missing items checked, totals, rate check in plain terms, lump-sum note, confidentiality and a non-certification disclaimer; provisional total appears only after duplicate confirmation.
+
+### Tests and verification
+
+- **Command:** `node --test`
+- **Result:** tests 59, pass 59, fail 0, cancelled 0, skipped 0, todo 0
+- **Exit code:** 0
+- **Sample findings unchanged:** 2 arithmetic errors (Cement understated ₦228,000.00; Granite overstated ₦44,800.00), 1 exact duplicate (lines 3 and 8), grand-total discrepancy ₦100,000.00, checklist prompts DPM + nails; reconciliation (a) ₦4,336,800.00, (b) ₦4,436,800.00, (c) ₦4,620,000.00; provisional (d) ₦4,224,000.00 only after confirming `dup-L3-L8`.
+- **Syntax/asset checks:** `node --check public/app.js` and `node --check lib/engine.js` passed; every element id referenced by `public/app.js` exists in `public/index.html`.
+- **Git:** `git diff --check` clean.
+
+### Outcome
+
+All four tester-feedback improvements implemented, documented and covered by tests. Sample findings remain unchanged. Changes committed and pushed to `origin/main`; the commit SHA is reported in the delivery note for this task.

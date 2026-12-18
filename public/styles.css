@@ -1249,6 +1249,26 @@ p {
   margin-top: 1px;
 }
 
+.confidentiality-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  margin: 12px 0 0;
+  color: var(--teal);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  background: var(--teal-soft);
+  border: 1px solid #bfe0d8;
+  border-radius: 10px;
+}
+
+.confidentiality-note .icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+
 /* ==========================================================================
    Results shell
    ========================================================================== */
@@ -3296,6 +3316,194 @@ p {
   font-size: 0.68rem;
   letter-spacing: 0.02em;
   border-top: 1px solid #d9d2c4;
+}
+
+/* ==========================================================================
+   Client-safe summary
+   ========================================================================== */
+
+.client-summary-card {
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 3px 10px rgba(16, 35, 44, 0.035);
+}
+
+.client-summary-overall {
+  padding: 14px 15px;
+  color: #1d4b64;
+  background: var(--info-soft);
+  border: 1px solid #bfd8e6;
+  border-left: 4px solid var(--info);
+  border-radius: 12px;
+}
+
+.client-summary--review .client-summary-overall {
+  color: #6c430c;
+  background: #fff5e3;
+  border-color: #f0d19b;
+  border-left-color: var(--amber);
+}
+
+.client-summary--incomplete .client-summary-overall {
+  color: #7f241b;
+  background: var(--danger-soft);
+  border-color: #efc1b8;
+  border-left-color: var(--danger);
+}
+
+.client-summary--clear .client-summary-overall {
+  color: var(--ok);
+  background: var(--ok-soft);
+  border-color: #bfe0d1;
+  border-left-color: var(--ok);
+}
+
+.client-summary-kicker {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.client-summary-overall p {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.client-summary-grid {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+@media (min-width: 760px) {
+  .client-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.client-summary-block {
+  min-width: 0;
+  padding: 15px;
+  background: #faf7f0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.client-summary-block h3 {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.client-headline {
+  margin: 0 0 8px;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.client-list {
+  display: grid;
+  gap: 7px;
+  padding-left: 18px;
+  margin: 8px 0 0;
+  color: #334348;
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.client-note,
+.client-empty {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.client-status {
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.client-totals {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+}
+
+.client-totals div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.client-totals div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.client-totals dt {
+  color: #334348;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.client-totals dd {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.client-summary-foot {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  border-top: 1px solid var(--line);
+}
+
+.client-summary-foot p {
+  margin: 0;
+}
+
+.client-confidentiality {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.client-confidentiality .icon {
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+}
+
+.client-disclaimer {
+  font-style: italic;
 }
 
 /* ==========================================================================

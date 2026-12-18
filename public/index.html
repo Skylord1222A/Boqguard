@@ -121,9 +121,14 @@
             <textarea id="boq-input" name="boq" rows="10" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="item,quantity,unit,rate,amount&#10;Cement 50kg bags,240,bags,9500,2052000&#10;Sharp sand,18,m3,22000,396000&#10;..."></textarea>
             <div class="textarea-foot">
               <span id="char-count">0 / 100,000 characters</span>
-              <span>Header, blank, subtotal and grand-total rows are handled.</span>
+              <span>Header, blank, section, lump-sum, subtotal and grand-total rows are handled.</span>
             </div>
           </div>
+
+          <p class="confidentiality-note" id="confidentiality-note">
+            <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
+            <span><strong>Confidential:</strong> your BOQ is audited in your browser — it is not stored or shared by BOQGuard.</span>
+          </p>
 
           <div id="sample-banner" class="sample-banner" hidden>
             <svg class="icon" aria-hidden="true"><use href="#i-sample"></use></svg>
@@ -191,16 +196,31 @@
             <a href="#arithmetic">Arithmetic <span class="nav-count" id="nav-count-arithmetic">0</span></a>
             <a href="#reconciliation">Reconciliation</a>
             <a href="#duplicates">Duplicates <span class="nav-count" id="nav-count-duplicates">0</span></a>
+            <a href="#lump-sums">Lump sums <span class="nav-count" id="nav-count-lump-sums">0</span></a>
             <a href="#checklist">Checklist <span class="nav-count" id="nav-count-checklist">0</span></a>
             <a href="#rate-check">Rate check <span class="nav-count" id="nav-count-rate">0</span></a>
+            <a href="#client-summary">Client summary</a>
             <a href="#report-section">Report</a>
           </nav>
 
           <section id="arithmetic" class="result-section" aria-labelledby="arithmetic-heading"></section>
           <section id="reconciliation" class="result-section" aria-labelledby="reconciliation-heading"></section>
           <section id="duplicates" class="result-section" aria-labelledby="duplicates-heading"></section>
+          <section id="lump-sums" class="result-section" aria-labelledby="lump-sums-heading"></section>
           <section id="checklist" class="result-section" aria-labelledby="checklist-heading"></section>
           <section id="rate-check" class="result-section" aria-labelledby="rate-heading"></section>
+
+          <section id="client-summary" class="result-section" aria-labelledby="client-summary-heading">
+            <div class="section-head no-print">
+              <div>
+                <p class="section-kicker">Client-safe view</p>
+                <div class="section-title-row"><h2 id="client-summary-heading">Client summary</h2></div>
+                <p class="section-sub">Plain-language summary you can share with a client — no technical jargon. It is generated from the same audit result.</p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-small no-print" id="copy-client-summary-btn"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>Copy client summary</button>
+            </div>
+            <div id="client-summary-body"></div>
+          </section>
         </div>
 
         <section id="report-section" class="report-section" aria-labelledby="report-heading">
@@ -208,7 +228,7 @@
             <div>
               <p class="section-kicker">Share or print</p>
               <h2 id="report-heading">Audit report</h2>
-              <p>Print-ready, a plain-text copy and an annotated CSV for your working papers.</p>
+              <p>Print-ready, a plain-text copy, a client-safe summary and an annotated CSV for your working papers.</p>
             </div>
           </div>
           <div class="report-actions no-print" role="group" aria-label="Report actions">
@@ -233,7 +253,7 @@
       </div>
       <div class="footer-notes">
         <p><strong>Built with help from Nexus.</strong> The audit checks are deterministic, rules-based code — no AI or LLM is used at audit time.</p>
-        <p>BOQGuard is a checking aid, not a quantity surveyor or a professional certification. Your BOQ stays in this browser tab.</p>
+        <p>BOQGuard is a checking aid, not a quantity surveyor or a professional certification. Your BOQ is audited in your browser — it is not stored or shared by BOQGuard.</p>
       </div>
     </div>
     <div class="container footer-bottom">

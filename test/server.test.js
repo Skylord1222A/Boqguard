@@ -159,6 +159,10 @@ test('GET / serves the single-page app with security headers', async () => {
   assert.match(html, /data-load-sample/);
   assert.match(html, /Built with help from Nexus/);
   assert.match(html, /no AI or LLM is used at audit time/);
+  assert.match(html, /audited in your browser/);
+  assert.match(html, /not stored or shared by BOQGuard/);
+  assert.match(html, /id="client-summary"/);
+  assert.match(html, /id="lump-sums"/);
   assert.equal(/https?:\/\/(?!www\.w3\.org)/.test(html), false, 'page should not load external resources');
 });
 

@@ -20,6 +20,9 @@ test('sample BOQ finds every planted issue and the expected figures', () => {
   assert.equal(r.meta.grandTotalRowCount, 1);
   assert.equal(r.meta.rejectedCount, 0);
   assert.equal(r.lines.length, 7);
+  assert.equal(r.lumpSums.length, 0);
+  assert.equal(r.sections.length, 0);
+  assert.equal(r.dashboard.lumpSumsReviewed, 0);
   assert.deepEqual(r.lines.map((l) => l.lineNumber), [2, 3, 4, 5, 6, 7, 8]);
 
   // 1. Two arithmetic errors.
@@ -932,6 +935,268 @@ test('a missing grand-total row is reported as not provided, never invented', ()
   assert.equal(r.dashboard.overallStatus.label, 'No issues detected');
 });
 
+test('section headers are tracked per line; duplicates compare within a section and exact cross-section matches require review', () => {
+  const input = [
+    HEADER,                                                       // 1
+    'SUBSTRUCTURE,,,,',                                           // 2
+    'Cement 50kg bags,10,bags,9500,95000',                        // 3
+    'Sharp sand,10,m3,22000,220000',                              // 4
+    'Sharp sand,10,m3,22000,220000',                              // 5 exact duplicate of 4 (same section)
+    'Paint,10,litres,1500,15000',                                 // 6
+    'SUPERSTRUCTURE,,,,',                                         // 7
+    'Cement 50kg bags,10,bags,9500,95000',                        // 8 exact match to 3, different section
+    'Sharp sand,10,m3,22000,220000',                              // 9 exact match to 4, different section
+    'Sharp river sand,10,m3,22000,220000'                         // 10 similar to 9, same section
+  ].join('\n');
+  const r = engine.auditBOQ(input);
+  assert.equal(r.ok, true);
+  assert.equal(r.rejectedLines.length, 0);
+  assert.equal(r.meta.sectionHeaderRows, 2);
+  assert.equal(r.meta.sectionCount, 2);
+  assert.deepEqual(r.sections.map((section) => [section.index, section.name, section.lineNumber]), [
+    [1, 'SUBSTRUCTURE', 2],
+    [2, 'SUPERSTRUCTURE', 7]
+  ]);
+  assert.deepEqual(r.lines.map((line) => [line.lineNumber, line.section]), [
+    [3, 'SUBSTRUCTURE'],
+    [4, 'SUBSTRUCTURE'],
+    [5, 'SUBSTRUCTURE'],
+    [6, 'SUBSTRUCTURE'],
+    [8, 'SUPERSTRUCTURE'],
+    [9, 'SUPERSTRUCTURE'],
+    [10, 'SUPERSTRUCTURE']
+  ]);
+  assert.equal(r.dashboard.lineItemsAnalysed, 7);
+  assert.equal(r.arithmeticFindings.length, 0);
+
+  const byId = Object.fromEntries(r.duplicateFindings.map((f) => [f.id, f]));
+  assert.deepEqual(r.duplicateFindings.map((f) => [f.id, f.confidence, f.crossSection]), [
+    ['dup-L3-L8', 'requires-review', true],
+    ['dup-L4-L5', 'exact', false],
+    ['dup-L4-L9', 'requires-review', true],
+    ['dup-L9-L10', 'possible', false]
+  ]);
+  assert.equal(byId['dup-L4-L5'].sectionA, 'SUBSTRUCTURE');
+  assert.equal(byId['dup-L4-L5'].sectionB, 'SUBSTRUCTURE');
+  assert.match(byId['dup-L4-L5'].reason, /Same item, quantity, unit and rate/);
+  assert.equal(byId['dup-L3-L8'].sectionA, 'SUBSTRUCTURE');
+  assert.equal(byId['dup-L3-L8'].sectionB, 'SUPERSTRUCTURE');
+  assert.match(byId['dup-L3-L8'].reason, /Exact match to line 3, but in a different section \(SUBSTRUCTURE vs SUPERSTRUCTURE\)/);
+  assert.equal(byId['dup-L4-L9'].crossSection, true);
+  assert.equal(byId['dup-L9-L10'].sectionA, 'SUPERSTRUCTURE');
+  assert.equal(byId['dup-L9-L10'].sectionB, 'SUPERSTRUCTURE');
+  assert.equal(r.dashboard.duplicates.exact, 1);
+  assert.equal(r.dashboard.duplicates.possible, 1);
+  assert.equal(r.dashboard.duplicates.requiresReview, 2);
+  // Cross-section matches are never auto-removed; provisional total stays absent until confirmed.
+  assert.equal(r.reconciliation.provisionalCorrectedTotal, null);
+  const confirmed = engine.auditBOQ(input, { confirmedDuplicates: ['dup-L4-L5'] });
+  assert.equal(confirmed.reconciliation.provisionalCorrectedTotal, r.reconciliation.correctedTotal - 220000);
+});
+
+test('similar descriptions in different sections are not treated as duplicates', () => {
+  const r = engine.auditBOQ([
+    HEADER,
+    'SUBSTRUCTURE,,,,',
+    'Cement 50kg bags,10,bags,9500,95000',
+    'SUPERSTRUCTURE,,,,',
+    'Cement OPC 50kg bags,10,bags,9500,95000'
+  ].join('\n'));
+  assert.equal(r.ok, true);
+  assert.equal(r.duplicateFindings.length, 0);
+  assert.equal(r.dashboard.duplicates.total, 0);
+});
+
+test('single-field section headers and repeated section headers are recognised deterministically', () => {
+  const r = engine.auditBOQ([
+    HEADER,
+    'Substructure',
+    'Cement 50kg bags,10,bags,9500,95000',
+    'Superstructure',
+    'Cement 50kg bags,10,bags,9500,95000',
+    'Substructure',
+    'Cement 50kg bags,10,bags,9500,95000'
+  ].join('\n'));
+  assert.equal(r.ok, true);
+  assert.equal(r.rejectedLines.length, 0);
+  assert.equal(r.sections.length, 2);
+  assert.deepEqual(r.sections.map((s) => s.name), ['Substructure', 'Superstructure']);
+  assert.deepEqual(r.lines.map((line) => [line.lineNumber, line.section]), [
+    [3, 'Substructure'],
+    [5, 'Superstructure'],
+    [7, 'Substructure']
+  ]);
+  // Repeated Substructure header reuses the same section, so lines 3 and 7 are an exact within-section duplicate.
+  assert.deepEqual(r.duplicateFindings.map((f) => [f.id, f.confidence, f.crossSection]), [
+    ['dup-L3-L5', 'requires-review', true],
+    ['dup-L3-L7', 'exact', false]
+  ]);
+});
+
+test('lump-sum lines are listed separately, skip missing qty/rate/arithmetic checks and stay in totals', () => {
+  const input = [
+    HEADER,                                                              // 1
+    'SUBSTRUCTURE,,,,',                                                  // 2
+    'Provisional Sum,,,,500000',                                         // 3
+    'Prime Cost Sum,,,,250000',                                          // 4
+    'PC Sum,,,,150000',                                                  // 5
+    'Contingency,1,lot,100000,120000',                                   // 6 qty/rate/amount mismatch ignored
+    'Allownce for site clearance,1,item,75000,75000',                    // 7 typo, not a lump-sum keyword -> regular line
+    'Allowance for site clearance,,,,75000',                             // 8 lump sum
+    'Client supplied tiles,,,,300000',                                   // 9
+    'Carting away debris (lump sum),,,,45000',                           // 10
+    'Item/LS,1,item,80000,90000',                                        // 11 mismatch ignored
+    'Mobilisation,1,LS,200000,200000',                                   // 12 unit LS
+    'Cement 50kg bags,10,bags,9500,95000',                               // 13 regular line
+    'GRAND TOTAL,,,,1900000'                                             // 14
+  ].join('\n');
+  const r = engine.auditBOQ(input);
+  assert.equal(r.ok, true);
+  assert.equal(r.lines.length, 2); // line 7 typo row + line 13 Cement
+  assert.equal(r.lumpSums.length, 9);
+  assert.equal(r.arithmeticFindings.length, 0);
+  assert.equal(r.duplicateFindings.length, 0);
+  assert.equal(r.rejectedLines.length, 0);
+  assert.equal(r.dashboard.lineItemsAnalysed, 2);
+  assert.equal(r.dashboard.lumpSumsReviewed, 9);
+  assert.equal(r.dashboard.lumpSumAmount, 1730000);
+  assert.equal(r.dashboard.overallStatus.code, 'clear');
+  assert.equal(r.reconciliation.lumpSumCount, 9);
+  assert.equal(r.reconciliation.lumpSumTotal, 1730000);
+  assert.equal(r.reconciliation.sumStatedLineAmounts, 1900000);
+  assert.equal(r.reconciliation.correctedTotal, 1900000);
+  assert.equal(r.reconciliation.grandTotalDiscrepancy, false);
+  assert.equal(r.rateAnalysis.benchmarkedCount, 0);
+  assert.equal(r.rateAnalysis.notBenchmarkedCount, 2);
+
+  assert.deepEqual(r.lumpSums.map((item) => [item.lineNumber, item.item, item.amount, item.reason]), [
+    [3, 'Provisional Sum', 500000, 'label'],
+    [4, 'Prime Cost Sum', 250000, 'label'],
+    [5, 'PC Sum', 150000, 'label'],
+    [6, 'Contingency', 120000, 'label'],
+    [8, 'Allowance for site clearance', 75000, 'label'],
+    [9, 'Client supplied tiles', 300000, 'label'],
+    [10, 'Carting away debris (lump sum)', 45000, 'label'],
+    [11, 'Item/LS', 90000, 'label'],
+    [12, 'Mobilisation', 200000, 'unit']
+  ]);
+  r.lumpSums.forEach((item) => {
+    assert.equal('quantity' in item, false);
+    assert.equal('rate' in item, false);
+    assert.equal(item.section, 'SUBSTRUCTURE');
+    assert.equal(item.sectionKey, 'substructure');
+  });
+  assert.ok(r.reconciliation.notes.some((note) => /9 lump-sum lines totalling .*1,730,000\.00.*included at the stated amounts in \(b\) and \(c\).*not arithmetic-checked/.test(note)));
+  assert.equal(r.arithmeticFindings.some((f) => f.lineNumber === 6 || f.lineNumber === 11 || f.lineNumber === 12), false);
+
+  const csv = engine.buildAnnotatedCSV(r);
+  const rows = csv.split('\r\n').filter(Boolean);
+  const provisional = rows.find((row) => row.startsWith('3,lump_sum,SUBSTRUCTURE,Provisional Sum,'));
+  assert.ok(provisional);
+  assert.match(provisional, /^3,lump_sum,SUBSTRUCTURE,Provisional Sum,,,,500000\.00,500000\.00,0\.00,lump_sum_reviewed,/);
+  const mobilisation = rows.find((row) => row.startsWith('12,lump_sum,SUBSTRUCTURE,Mobilisation,'));
+  assert.match(mobilisation, /Lump sum reviewed: Unit is LS \(lump sum\)/);
+});
+
+test('a BOQ containing only lump sums audits successfully; missing lump-sum amounts are rejected', () => {
+  const only = engine.auditBOQ([
+    HEADER,
+    'Provisional Sum,,,,500000',
+    'Contingency,,,,100000',
+    'GRAND TOTAL,,,,600000'
+  ].join('\n'));
+  assert.equal(only.ok, true);
+  assert.equal(only.lines.length, 0);
+  assert.equal(only.lumpSums.length, 2);
+  assert.equal(only.dashboard.lineItemsAnalysed, 0);
+  assert.equal(only.dashboard.lumpSumsReviewed, 2);
+  assert.equal(only.reconciliation.sumStatedLineAmounts, 600000);
+  assert.equal(only.reconciliation.correctedTotal, 600000);
+  assert.equal(only.reconciliation.grandTotalDiscrepancy, false);
+  assert.equal(only.dashboard.overallStatus.code, 'clear');
+  assert.equal(only.arithmeticFindings.length, 0);
+
+  const missing = engine.auditBOQ([
+    HEADER,
+    'Provisional Sum,,,,',
+    'Provisional Sums,,,,', // plural label-only row is treated as a section header
+    'Contingency,,,,150000'
+  ].join('\n'));
+  assert.equal(missing.ok, true);
+  assert.equal(missing.lumpSums.length, 1);
+  assert.equal(missing.lumpSums[0].lineNumber, 4);
+  assert.equal(missing.rejectedLines.length, 1);
+  assert.equal(missing.rejectedLines[0].lineNumber, 2);
+  assert.match(missing.rejectedLines[0].reason, /Lump-sum amount is empty/);
+  assert.equal(missing.sections.length, 1);
+  assert.equal(missing.sections[0].name, 'Provisional Sums');
+});
+
+test('lump sums are not duplicate-checked and can satisfy checklist evidence without adding amounts', () => {
+  const r = engine.auditBOQ([
+    HEADER,
+    'SUBSTRUCTURE,,,,',
+    'Provisional Sum,,,,500000',
+    'Provisional Sum,,,,500000',
+    'SUPERSTRUCTURE,,,,',
+    'Provisional Sum,,,,500000',
+    'Ground-floor slab,10,m3,50000,500000',
+    'DPM (lump sum),,,,75000',
+    'Reinforcement,1,tonne,1200000,1200000',
+    'Formwork,20,m2,5000,100000',
+    'BRC mesh,5,sheets,45000,225000',
+    'Binding wire,2,rolls,6500,13000'
+  ].join('\n'));
+  assert.equal(r.ok, true);
+  assert.equal(r.lumpSums.length, 4);
+  assert.equal(r.duplicateFindings.length, 0);
+  // The DPM lump sum counts as DPM evidence, so only the nails prompt remains (no timber formwork).
+  assert.equal(r.checklist.some((item) => item.key === 'dpm'), false);
+});
+
+test('client-safe summary uses plain language, includes the four required areas and keeps the provisional total conditional', () => {
+  const sample = auditSample();
+  const text = engine.buildClientSummary(sample, { reportDate: '18 Dec 2026, 12:00' });
+  assert.match(text, /BOQGUARD CLIENT SUMMARY/);
+  assert.match(text, /BOQ: Sample BOQ/);
+  assert.match(text, /ARITHMETIC/);
+  assert.match(text, /5 of 7 checked lines verified; 2 errors found\./);
+  assert.match(text, /Line 2 .*Cement 50kg bags.*stated .*2,052,000\.00.*calculated .*2,280,000\.00/);
+  assert.match(text, /DUPLICATES/);
+  assert.match(text, /1 duplicate indicator found\./);
+  assert.match(text, /Lines 3 and 8 .*Sharp sand/);
+  assert.match(text, /MISSING ITEMS CHECKED/);
+  assert.match(text, /2 items to check against the drawings\/specifications\./);
+  assert.match(text, /Damp-proof membrane \(DPM\)/);
+  assert.match(text, /Nails \(for timber formwork\)/);
+  assert.match(text, /Potentially overlooked - check if required by drawings\/specifications\./);
+  assert.match(text, /TOTALS/);
+  assert.match(text, /Stated grand total \(as written in the BOQ\): .*4,336,800\.00/);
+  assert.match(text, /Sum of line amounts as written: .*4,436,800\.00/);
+  assert.match(text, /Corrected line-by-line total \(quantity . rate\): .*4,620,000\.00/);
+  assert.match(text, /This BOQ was audited in the browser\. It is not stored or shared by BOQGuard\./);
+  assert.match(text, /not a professional certification/i);
+  assert.equal(text.includes('4,224,000'), false);
+  assert.equal(/amount at risk|reconciliation|provisional corrected total|outlier|requires-review|confidence|heuristic|parser/i.test(text), false);
+
+  const confirmed = auditSample({ confirmedDuplicates: ['dup-L3-L8'] });
+  const confirmedText = engine.buildClientSummary(confirmed, { reportDate: '18 Dec 2026, 12:00' });
+  assert.match(confirmedText, /Total if confirmed duplicate is excluded \(provisional\): .*4,224,000\.00/);
+  assert.match(confirmedText, /Confirmed as accidental by the reviewer/);
+
+  const lump = engine.auditBOQ([
+    HEADER,
+    'Provisional Sum,,,,500000',
+    'Cement 50kg bags,10,bags,9500,95000',
+    'GRAND TOTAL,,,,595000'
+  ].join('\n'));
+  const lumpModel = engine.buildClientSummaryModel(lump);
+  assert.equal(lumpModel.lumpSums.count, 1);
+  assert.match(lumpModel.arithmetic.lumpSumsNote, /1 lump sum .*500,000\.00.*not checked against quantity/);
+  assert.match(lumpModel.totals.note, /Includes 1 lump sum totalling .*500,000\.00/);
+  assert.match(lumpModel.rateCheck.text, /Reference rates were not used/);
+});
+
 test('plain-text report includes required sections and shows the provisional figure only after confirmation', () => {
   const r = auditSample();
   const text = engine.buildPlainTextReport(r, { reportDate: '18 Dec 2026, 12:00' });
@@ -979,28 +1244,28 @@ test('annotated CSV includes original lines, annotations, totals and confirmatio
   const confirmed = auditSample({ confirmedDuplicates: ['dup-L3-L8'] });
   const csv = engine.buildAnnotatedCSV(confirmed);
   const rows = csv.split('\r\n').filter(Boolean);
-  assert.equal(rows[0], 'line_number,record_type,item,quantity,unit,rate,stated_amount,calculated_amount,difference,arithmetic_status,duplicate_role,duplicate_confidence,duplicate_linked_line,duplicate_confirmed_accidental,rate_benchmark_status,reference_rate,rate_variance_percent,rate_amount_at_risk,notes');
+  assert.equal(rows[0], 'line_number,record_type,section,item,quantity,unit,rate,stated_amount,calculated_amount,difference,arithmetic_status,duplicate_role,duplicate_confidence,duplicate_linked_line,duplicate_confirmed_accidental,rate_benchmark_status,reference_rate,rate_variance_percent,rate_amount_at_risk,notes');
   assert.equal(rows.length, 1 + 7 + 1); // header + 7 line items + grand total
 
-  const cement = rows.find((row) => row.startsWith('2,line_item,Cement 50kg bags,'));
+  const cement = rows.find((row) => row.startsWith('2,line_item,,Cement 50kg bags,'));
   assert.ok(cement);
-  assert.match(cement, /^2,line_item,Cement 50kg bags,240,bags,9500\.00,2052000\.00,2280000\.00,-228000\.00,understated,/);
+  assert.match(cement, /^2,line_item,,Cement 50kg bags,240,bags,9500\.00,2052000\.00,2280000\.00,-228000\.00,understated,/);
   assert.match(cement, /Not benchmarked/);
 
-  const original = rows.find((row) => row.startsWith('3,line_item,Sharp sand,'));
+  const original = rows.find((row) => row.startsWith('3,line_item,,Sharp sand,'));
   assert.ok(original);
   assert.match(original, /,ok,original,exact,8,,Not benchmarked,/);
 
-  const duplicate = rows.find((row) => row.startsWith('8,line_item,Sharp sand,'));
+  const duplicate = rows.find((row) => row.startsWith('8,line_item,,Sharp sand,'));
   assert.ok(duplicate);
   assert.match(duplicate, /,ok,duplicate,exact,3,yes,Not benchmarked,/);
 
-  const total = rows.find((row) => row.startsWith('9,grand_total,GRAND TOTAL,'));
+  const total = rows.find((row) => row.startsWith('9,grand_total,,GRAND TOTAL,'));
   assert.ok(total);
   assert.match(total, /4336800\.00/);
 
   const unconfirmedCsv = engine.buildAnnotatedCSV(auditSample());
-  const unconfirmedDuplicate = unconfirmedCsv.split('\r\n').find((row) => row.startsWith('8,line_item,Sharp sand,'));
+  const unconfirmedDuplicate = unconfirmedCsv.split('\r\n').find((row) => row.startsWith('8,line_item,,Sharp sand,'));
   assert.match(unconfirmedDuplicate, /,ok,duplicate,exact,3,no,Not benchmarked,/);
 });
 
@@ -1014,10 +1279,10 @@ test('annotated CSV includes rejected lines and protects text cells from spreads
   assert.equal(r.ok, true);
   const csv = engine.buildAnnotatedCSV(r);
   const rows = csv.split('\r\n').filter(Boolean);
-  const itemRow = rows.find((row) => row.startsWith('2,line_item,'));
+  const itemRow = rows.find((row) => row.startsWith('2,line_item,,'));
   assert.ok(itemRow);
   assert.ok(itemRow.includes('"\'=HYPERLINK(""http://example.invalid"",""click"")"'));
-  const rejected = rows.find((row) => row.startsWith('3,rejected,'));
+  const rejected = rows.find((row) => row.startsWith('3,rejected,,'));
   assert.ok(rejected);
   assert.match(rejected, /Rejected: Expected 5 columns/);
 });
