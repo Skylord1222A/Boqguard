@@ -225,7 +225,7 @@ The page shows a live character counter and flags over-limit input before sendin
    - **Copy report (plain text)** — copies a plain-text version of the report.
    - **Download annotated CSV** — downloads the original records plus annotations, totals, rejected lines and confirmation state.
 
-The page updates the audit when you edit the input, reference rates, threshold, duplicate confirmations or checklist marks.
+The page updates the audit when you edit the input, reference rates, threshold, duplicate confirmations or checklist marks. Editing the BOQ text resets duplicate confirmations and checklist marks, so a provisional exclusion or review mark never carries over to changed lines.
 
 ### Sample BOQ (labelled sample with planted errors)
 

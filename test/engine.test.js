@@ -281,6 +281,43 @@ test('duplicates are classified as exact, possible and requires-review, with bot
   assert.equal(r.dashboard.duplicates.requiresReview, 1);
 });
 
+test('exact duplicates are classified as exact even when a vaguer earlier line is also similar', () => {
+  const genericFirst = engine.auditBOQ([
+    HEADER,
+    'Cement,10,bags,9500,95000',
+    'Cement 50kg bags,10,bags,9500,95000',
+    'Cement 50kg bags,10,bags,9500,95000'
+  ].join('\n'));
+  assert.equal(genericFirst.duplicateFindings.length, 1);
+  assert.equal(genericFirst.duplicateFindings[0].id, 'dup-L3-L4');
+  assert.equal(genericFirst.duplicateFindings[0].confidence, 'exact');
+
+  const possiblePlusExact = engine.auditBOQ([
+    HEADER,
+    'Cement 50kg bags,10,bags,9500,95000',
+    'Cement OPC 50kg bags,10,bags,9500,95000',
+    'Cement 50kg bags,10,bags,9500,95000'
+  ].join('\n'));
+  const possible = possiblePlusExact.duplicateFindings.find((f) => f.confidence === 'possible');
+  const exact = possiblePlusExact.duplicateFindings.find((f) => f.confidence === 'exact');
+  assert.ok(possible);
+  assert.ok(exact);
+  assert.deepEqual([possible.lineA, possible.lineB], [2, 3]);
+  assert.deepEqual([exact.lineA, exact.lineB], [2, 4]);
+
+  const triple = engine.auditBOQ([
+    HEADER,
+    'Sharp sand,18,m3,22000,396000',
+    'Sharp sand,18,m3,22000,396000',
+    'Sharp sand,18,m3,22000,396000'
+  ].join('\n'));
+  assert.deepEqual(triple.duplicateFindings.map((f) => [f.id, f.confidence]), [
+    ['dup-L2-L3', 'exact'],
+    ['dup-L2-L4', 'exact']
+  ]);
+  assert.equal(triple.dashboard.duplicates.exact, 2);
+});
+
 test('possible duplicate requires a similar description with matching quantity and rate', () => {
   const r = engine.auditBOQ([
     HEADER,
@@ -600,6 +637,40 @@ test('TSV input is detected and audited', () => {
   assert.equal(r.lines[1].quantity, 18.5);
   assert.equal(r.lines[1].calculatedAmount, 407000);
   assert.equal(r.arithmeticFindings.length, 0);
+});
+
+test('delimiter detection prefers the delimiter that produces valid five-column rows', () => {
+  const tsv = [
+    'item\tquantity\tunit\trate\tamount',
+    'Cement, OPC, 42.5R, 50kg, bag, note\t10\tbags\t9500\t95000',
+    'Sharp sand, washed, dry, fine, clean, bagged\t10\tm3\t22000\t220000',
+    'Granite, 3/4 inch, crushed, washed, clean, graded\t10\tm3\t28000\t280000',
+    'BRC mesh, square, 6mm, galvanised, sheets, bundle\t10\tsheets\t45000\t450000',
+    'Binding wire, black, annealed, 1.5mm, roll, coil\t10\trolls\t6500\t65000'
+  ].join('\n');
+  const tabResult = engine.auditBOQ(tsv);
+  assert.equal(tabResult.ok, true);
+  assert.equal(tabResult.meta.inputFormat, 'tsv');
+  assert.equal(tabResult.rejectedLines.length, 0);
+  assert.equal(tabResult.lines.length, 5);
+  assert.equal(tabResult.lines[0].item, 'Cement, OPC, 42.5R, 50kg, bag, note');
+  assert.equal(tabResult.lines[0].calculatedAmount, 95000);
+
+  const csvWithPipes = [
+    HEADER,
+    'Cement | OPC | 42.5R | 50kg | bag | note,10,bags,9500,95000',
+    'Sharp sand | washed | dry | fine | clean | bagged,10,m3,22000,220000',
+    'Granite | 3/4 inch | crushed | washed | clean | graded,10,m3,28000,280000',
+    'BRC mesh | square | 6mm | galvanised | sheets | bundle,10,sheets,45000,450000',
+    'Binding wire | black | annealed | 1.5mm | roll | coil,10,rolls,6500,65000'
+  ].join('\n');
+  const csvResult = engine.auditBOQ(csvWithPipes);
+  assert.equal(csvResult.ok, true);
+  assert.equal(csvResult.meta.inputFormat, 'csv');
+  assert.equal(csvResult.rejectedLines.length, 0);
+  assert.equal(csvResult.lines.length, 5);
+  assert.equal(csvResult.lines[0].item, 'Cement | OPC | 42.5R | 50kg | bag | note');
+  assert.equal(csvResult.lines[4].calculatedAmount, 65000);
 });
 
 test('pipe-separated input is detected and audited', () => {

@@ -1400,6 +1400,11 @@
         state.isSample = false;
         el.sampleBanner.hidden = true;
       }
+      // Confirmations and checklist marks apply to the lines the user reviewed.
+      // Once the BOQ text changes, reset them so an old exclusion never carries over
+      // to a different duplicate that happens to reuse the same line numbers.
+      state.confirmed.clear();
+      state.checklist = {};
       updateCharCount();
       scheduleReferenceUpdate();
       if (state.hasRun) scheduleLiveAudit(null);

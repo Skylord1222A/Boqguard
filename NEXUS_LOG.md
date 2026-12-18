@@ -76,3 +76,87 @@ Complete. BOQGuard is implemented, documented and verified locally. No git commi
 - **Repository setup:** Initialized local git repository on branch `main`; added remote `origin` pointing to `https://github.com/Skylord1222A/Boqguard`.
 - **Secrets check:** No `.env`, key or password file was read or added.
 - **Outcome:** Complete — all BOQGuard files committed on `main` and pushed to `origin`. The commit SHA is reported in the delivery note for this task.
+
+---
+
+## 2026-12-18 03:37:51 +01:00 — Hard-test BOQGuard and fix findings
+
+- **Task:** Hard-test BOQGuard across sample findings, duplicate confirmation and provisional ₦4,224,000, bad/empty/TSV/pipe/quoted CSV input, rate outliers, hostile HTML escaping, report/CSV download, mobile 390px layout and `/api/health`; fix any bugs; rerun `node --test`; update this log; commit and push only if fixes were made.
+- **Agent:** OpenCode coding agent
+- **Nexus model option:** Nexus Auto (`nexus-fireworks` / `auto`)
+- **Usage note:** No token, cost or usage figures are recorded here because none were measured or provided.
+- **Secrets:** No `.env`, key or password file was read.
+
+### Bugs found and fixed
+
+1. **Exact duplicates could be misclassified when a vaguer earlier line was similar.**
+   - Example: lines `Cement,10,bags,9500,95000`, `Cement 50kg bags,10,bags,9500,95000`, `Cement 50kg bags,10,bags,9500,95000` previously produced possible-duplicate findings anchored on line 2 and did not report lines 3 and 4 as an exact duplicate.
+   - Fix: exact duplicate groups are now formed first and reported as exact; possible/requires-review matching runs afterwards on the remaining lines. Findings are sorted by line numbers.
+   - Test added: exact duplicate grouping with a vaguer earlier line, possible + exact together, and a triple exact duplicate.
+
+2. **Delimiter auto-detection could choose the wrong separator when descriptions contained many non-delimiter separators.**
+   - Example: TSV rows whose descriptions contained five commas each could be detected as CSV, and CSV rows whose descriptions contained many pipes could be detected as pipe-separated.
+   - Fix: candidate delimiters are now scored by how many rows split into valid five-column items, headers or total rows, with penalties for malformed column counts; raw unquoted counts are only a tie-breaker.
+   - Test added: TSV with comma-heavy descriptions and CSV with pipe-heavy descriptions.
+
+3. **Stale duplicate confirmations and checklist marks could carry over after editing the BOQ text.**
+   - Example: confirming `dup-L3-L8` and then editing lines 3 and 8 to a different item that still formed `dup-L3-L8` left the new duplicate auto-confirmed and kept the provisional exclusion. Checklist marks could similarly persist for a changed BOQ.
+   - Fix: editing the BOQ text now clears duplicate confirmations and checklist marks; reference rates, threshold, BOQ name and currency edits still preserve them. `README.md` documents this behaviour.
+
+### Files changed
+
+- `lib/engine.js`
+- `public/app.js`
+- `test/engine.test.js`
+- `README.md`
+- `NEXUS_LOG.md`
+
+### Hard-test results (local server + headless Chrome, not part of `node --test`)
+
+**Summary: 35 checks, 35 PASS, 0 FAIL.**
+
+- `API-01` PASS — `/api/health` returns ok
+- `API-02` PASS — sample audit returns every planted finding and exact reconciliation figures
+- `API-03` PASS — duplicate confirmation adds provisional ₦4,224,000; removing it hides the fourth figure
+- `API-04` PASS — empty input returns 400 with a clear error and no fake result
+- `API-05` PASS — bad line rejected with line number/reason while valid lines are checked
+- `API-06` PASS — TSV, pipe and quoted CSV parse correctly
+- `API-07` PASS — rate outlier uses user reference only; threshold edits and clearing reference behave
+- `API-08` PASS — delimiter robustness for comma-heavy TSV descriptions and pipe-heavy CSV descriptions
+- `WEB-01` PASS — initial page loads with title, form and no console errors
+- `WEB-02` PASS — empty paste shows clear error, not a fake result
+- `WEB-03` PASS — Load sample button loads labelled sample with planted errors and runs audit
+- `WEB-04` PASS — dashboard shows all required metrics with sample values
+- `WEB-05` PASS — line arithmetic findings show stated, calculated, difference, line numbers and labels
+- `WEB-06` PASS — duplicate section shows exact duplicate lines 3 and 8 with one confirmation checkbox
+- `WEB-07` PASS — three reconciliation figures and grand-total finding shown; provisional absent before confirmation
+- `WEB-08` PASS — checklist flags DPM and nails with exact wording and no added amounts
+- `WEB-09` PASS — rate table shows all 7 sample lines as Not benchmarked with no outlier cards
+- `WEB-10` PASS — confirming duplicate adds provisional ₦4,224,000; unchecking removes it; rechecking restores it
+- `WEB-11` PASS — editing BOQ text resets stale duplicate confirmation and checklist marks
+- `WEB-12` PASS — bad line via UI rejected with line number/reason while valid lines are still audited
+- `WEB-13` PASS — empty paste via UI shows error and hides previous results
+- `WEB-14` PASS — TSV input via UI is detected and audited
+- `WEB-15` PASS — pipe-separated input via UI is detected and audited
+- `WEB-16` PASS — quoted CSV with comma description and escaped quotes renders safely
+- `WEB-17` PASS — reference rate outlier, threshold edits, clearing reference and invalid reference
+- `WEB-18` PASS — duplicate confirmation persists across reference/threshold edits but not BOQ text edits
+- `WEB-19` PASS — editing currency symbol and BOQ name re-formats and re-titles the live audit/report
+- `WEB-20` PASS — hostile HTML in BOQ name, items, units, rejected lines and reference rate is escaped everywhere
+- `WEB-21` PASS — annotated CSV download works with BOM, annotations, confirmations and totals
+- `WEB-22` PASS — Copy report (plain text) copies a complete report including provisional figure after confirmation
+- `WEB-23` PASS — Print / Save PDF button invokes print and the print-ready report produces a PDF
+- `WEB-24` PASS — mobile 390px layout has no page overflow and key controls remain usable
+- `WEB-25` PASS — invalid threshold live validation hides stale results and restores them when fixed
+- `WEB-26` PASS — Clear resets form, results, reference rows and sample banner
+- `WEB-27` PASS — no browser console errors across the full hard-test run
+
+### Tests after fixes
+
+- **Command:** `node --test`
+- **Result:** tests 52, pass 52, fail 0, cancelled 0, skipped 0, todo 0
+- **Exit code:** 0
+
+### Outcome
+
+Bugs fixed, tests extended and passing, hard-test suite passing. Changes committed and pushed to `origin/main`; the commit SHA is reported in the delivery note for this task.
