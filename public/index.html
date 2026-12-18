@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="BOQGuard audits bills of quantities for line arithmetic, duplicates, total discrepancies, contextual omissions and rate outliers against your own reference rates. Deterministic, rules-based checks.">
+  <meta name="theme-color" content="#10232c">
+  <title>BOQGuard — Catch BOQ errors before they become construction losses</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/engine.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Skip to the BOQ input</a>
+
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-logo" viewBox="0 0 32 32">
+      <path d="M16 2.5 27 6.7v8.1c0 6.8-4.4 11.8-11 14.7C9.4 26.6 5 21.6 5 14.8V6.7L16 2.5Z" fill="currentColor"/>
+      <path d="m10.4 16.2 3.7 3.7 7.5-7.8" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4.5 12h14m-5.5-5.5L18.5 12 13 17.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 4.5v14m-5.5-5.5L12 18.5l5.5-5.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.3 4.3L19 6.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.8 2.9 19.4a1.4 1.4 0 0 0 1.2 2.1h15.8a1.4 1.4 0 0 0 1.2-2.1L12 3.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9.2v5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="17.4" r="1.05" fill="currentColor"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.5 8.5V5.7a2 2 0 0 0-2-2H6.7a2 2 0 0 0-2 2v9.2a2 2 0 0 0 2 2h1.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.8v11.4m-4.2-4.2L12 15.2l4.2-4.2M4.5 19.7h15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3.8h10V8M7 17H4.8a1.8 1.8 0 0 1-1.8-1.8v-5.4A1.8 1.8 0 0 1 4.8 8h14.4A1.8 1.8 0 0 1 21 9.8v5.4a1.8 1.8 0 0 1-1.8 1.8H17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><rect x="7" y="14" width="10" height="6.2" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m14.7 5.2 4.1 4.1M4.5 19.5l1-4.7L16.8 3.5a1.8 1.8 0 0 1 2.6 0l1.1 1.1a1.8 1.8 0 0 1 0 2.6L9.2 18.5l-4.7 1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.8" y="10.2" width="14.4" height="10.3" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.2 10.2V7.7a3.8 3.8 0 0 1 7.6 0v2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="15.4" r="1.3" fill="currentColor"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.8v5.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="7.8" r="1.05" fill="currentColor"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="4.6" cy="6.5" r="1.2" fill="currentColor"/><circle cx="4.6" cy="12" r="1.2" fill="currentColor"/><circle cx="4.6" cy="17.5" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-calc" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 8h7M8.5 12.2h.01M12 12.2h.01M15.5 12.2h.01M8.5 16.4h.01M12 16.4h.01M15.5 16.4h.01" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.7-8.5 4.7-8.5-4.7L12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m3.8 12.2 8.2 4.5 8.2-4.5M3.8 16.2l8.2 4.5 8.2-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sum" viewBox="0 0 24 24"><path d="M18.2 5.2H6.1l6.2 6.8-6.2 6.8h12.1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.2" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 4.5h6v3.2H9zM8.7 13.2l2.1 2.1 4.5-4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.2 17.2a8.4 8.4 0 1 1 15.6 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m12 14.4 4-4.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="14.6" r="1.6" fill="currentColor"/></symbol>
+    <symbol id="i-status" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m7.8 12.3 2.8 2.8 5.6-5.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sample" viewBox="0 0 24 24"><path d="M9.2 3.5h5.6M10.2 3.5v6.1l-4.7 8.6a2 2 0 0 0 1.8 2.9h9.4a2 2 0 0 0 1.8-2.9l-4.7-8.6V3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.8 15.6h8.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#main" aria-label="BOQGuard home">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-logo"></use></svg></span>
+        <span class="brand-text">BOQ<span>Guard</span></span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#workspace">Audit</a>
+        <a href="#report-section" id="nav-report-link" hidden>Report</a>
+        <span class="header-chip"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg> No sign-up</span>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Bill of quantities quality assurance</p>
+          <h1 id="hero-title">Catch BOQ errors <span class="hero-highlight">before</span> they become construction losses.</h1>
+          <p class="hero-lede">Paste a bill of quantities and audit it in seconds. BOQGuard checks line arithmetic, duplicates, totals, likely omissions and rate outliers against your own reference rates.</p>
+          <div class="hero-actions">
+            <a class="btn btn-hero-primary" href="#workspace" id="hero-start-btn">Start an audit <svg class="icon" aria-hidden="true"><use href="#i-arrow-down"></use></svg></a>
+            <button class="btn btn-hero-ghost" type="button" data-load-sample>Load sample <span class="pill pill-sample-dark">planted errors</span></button>
+          </div>
+          <ul class="hero-trust" aria-label="Product facts">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Deterministic rules</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>Runs in this browser</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>No account needed</li>
+          </ul>
+        </div>
+
+        <aside class="hero-board" aria-label="What BOQGuard checks">
+          <div class="board-head">
+            <span>What gets checked</span>
+            <span class="board-code">RULES / 05</span>
+          </div>
+          <ol class="board-list">
+            <li><span class="board-num">01</span><div><strong>Line arithmetic</strong><span>Quantity × rate against the stated amount</span></div></li>
+            <li><span class="board-num">02</span><div><strong>Reconciliation</strong><span>Stated total, line sum and corrected total kept separate</span></div></li>
+            <li><span class="board-num">03</span><div><strong>Duplicates</strong><span>Exact, possible or requires review — never auto-removed</span></div></li>
+            <li><span class="board-num">04</span><div><strong>Contextual checklist</strong><span>Prompts to check omissions — no amounts invented</span></div></li>
+            <li><span class="board-num">05</span><div><strong>Rate outliers</strong><span>Only against reference rates you enter</span></div></li>
+          </ol>
+          <div class="board-foot"><span class="board-dot" aria-hidden="true"></span>Your BOQ never leaves this browser tab</div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="workspace-wrap" id="workspace" aria-labelledby="workspace-title">
+      <div class="container">
+        <form id="audit-form" class="workspace-card" novalidate>
+          <div class="workspace-head">
+            <div>
+              <p class="section-kicker">Step 1</p>
+              <h2 id="workspace-title">Paste your BOQ</h2>
+              <p class="workspace-sub">Five columns per line: item, quantity, unit, rate, amount. CSV, TSV and pipe-separated text all work.</p>
+            </div>
+            <span class="privacy-chip"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>Audited on this device</span>
+          </div>
+
+          <div class="field-grid">
+            <div class="field">
+              <label for="boq-name">BOQ name <span class="optional">optional</span></label>
+              <input id="boq-name" name="boqName" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Proposed 3-bedroom bungalow — substructure">
+            </div>
+            <div class="field field-currency">
+              <label for="currency-symbol">Currency symbol</label>
+              <input id="currency-symbol" name="currencySymbol" type="text" maxlength="6" autocomplete="off" value="₦" spellcheck="false">
+              <p class="field-hint">NGN (₦) by default. You can change it.</p>
+            </div>
+          </div>
+
+          <div class="field field-boq">
+            <div class="label-row">
+              <label for="boq-input">Bill of quantities</label>
+              <span class="format-hint">CSV · TSV · pipe-separated</span>
+            </div>
+            <textarea id="boq-input" name="boq" rows="10" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="item,quantity,unit,rate,amount&#10;Cement 50kg bags,240,bags,9500,2052000&#10;Sharp sand,18,m3,22000,396000&#10;..."></textarea>
+            <div class="textarea-foot">
+              <span id="char-count">0 / 100,000 characters</span>
+              <span>Header, blank, subtotal and grand-total rows are handled.</span>
+            </div>
+          </div>
+
+          <div id="sample-banner" class="sample-banner" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-sample"></use></svg>
+            <div>
+              <strong>Sample BOQ loaded — planted errors included.</strong>
+              <span>This illustrative BOQ is designed to trigger every check. Edit it or paste your own whenever you are ready.</span>
+            </div>
+          </div>
+
+          <div id="form-error" class="alert alert-error" role="alert" hidden></div>
+
+          <details class="ref-panel" id="ref-panel" open>
+            <summary class="ref-summary">
+              <span class="ref-summary-main">
+                <span class="ref-step">Optional</span>
+                <strong>Reference rate check</strong>
+                <span class="ref-summary-note">Use your own rates to flag outliers</span>
+              </span>
+              <span class="ref-summary-meta" id="ref-summary-meta">No reference rates entered</span>
+              <svg class="icon ref-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
+            </summary>
+            <div class="ref-body">
+              <p class="ref-intro">BOQGuard never invents a market rate. Enter reference rates only for items you can benchmark — leave the rest blank and they will show as <strong>Not benchmarked</strong>. Your BOQ rates are never changed.</p>
+              <div class="threshold-row">
+                <label for="threshold-percent">Flag rates more than</label>
+                <div class="threshold-input-wrap">
+                  <input id="threshold-percent" type="text" inputmode="decimal" autocomplete="off" value="10" aria-describedby="threshold-help threshold-error">
+                  <span aria-hidden="true">%</span>
+                </div>
+                <span id="threshold-help">away from my reference rate</span>
+              </div>
+              <p id="threshold-error" class="field-error" role="alert" hidden></p>
+              <div id="ref-rows" class="ref-rows" aria-live="polite"></div>
+              <p id="ref-empty" class="ref-empty">Paste a BOQ or load the sample to see item rows where you can enter reference rates.</p>
+              <p id="ref-cap-note" class="ref-cap-note" hidden></p>
+            </div>
+          </details>
+
+          <div class="workspace-actions">
+            <button type="submit" class="btn btn-primary" id="audit-btn"><svg class="icon" aria-hidden="true"><use href="#i-logo"></use></svg>Audit BOQ</button>
+            <button type="button" class="btn btn-secondary" data-load-sample>Load sample <span class="pill pill-sample">planted errors</span></button>
+            <button type="button" class="btn btn-ghost" id="clear-btn">Clear</button>
+          </div>
+          <p class="workspace-footnote"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>Checks are deterministic and rules-based. No sign-up, no upload, no PDF parsing — paste text only.</p>
+        </form>
+      </div>
+    </section>
+
+    <section id="results" class="results" hidden tabindex="-1" aria-labelledby="results-title">
+      <div class="container">
+        <div class="results-interactive">
+          <div class="results-top">
+            <div>
+              <p class="section-kicker">Results</p>
+              <h2 id="results-title">Audit dashboard</h2>
+              <p id="results-meta" class="results-meta"></p>
+            </div>
+            <button type="button" class="btn btn-outline btn-small no-print" id="edit-boq-btn"><svg class="icon" aria-hidden="true"><use href="#i-edit"></use></svg>Edit BOQ</button>
+          </div>
+
+          <div id="dashboard"></div>
+          <div id="rejected-alert"></div>
+
+          <nav class="subnav" aria-label="Jump to result sections">
+            <a href="#arithmetic">Arithmetic <span class="nav-count" id="nav-count-arithmetic">0</span></a>
+            <a href="#reconciliation">Reconciliation</a>
+            <a href="#duplicates">Duplicates <span class="nav-count" id="nav-count-duplicates">0</span></a>
+            <a href="#checklist">Checklist <span class="nav-count" id="nav-count-checklist">0</span></a>
+            <a href="#rate-check">Rate check <span class="nav-count" id="nav-count-rate">0</span></a>
+            <a href="#report-section">Report</a>
+          </nav>
+
+          <section id="arithmetic" class="result-section" aria-labelledby="arithmetic-heading"></section>
+          <section id="reconciliation" class="result-section" aria-labelledby="reconciliation-heading"></section>
+          <section id="duplicates" class="result-section" aria-labelledby="duplicates-heading"></section>
+          <section id="checklist" class="result-section" aria-labelledby="checklist-heading"></section>
+          <section id="rate-check" class="result-section" aria-labelledby="rate-heading"></section>
+        </div>
+
+        <section id="report-section" class="report-section" aria-labelledby="report-heading">
+          <div class="report-section-head no-print">
+            <div>
+              <p class="section-kicker">Share or print</p>
+              <h2 id="report-heading">Audit report</h2>
+              <p>Print-ready, a plain-text copy and an annotated CSV for your working papers.</p>
+            </div>
+          </div>
+          <div class="report-actions no-print" role="group" aria-label="Report actions">
+            <button type="button" class="btn btn-primary" id="print-report-btn"><svg class="icon" aria-hidden="true"><use href="#i-print"></use></svg>Print / Save PDF</button>
+            <button type="button" class="btn btn-secondary" id="copy-report-btn"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>Copy report (plain text)</button>
+            <button type="button" class="btn btn-secondary" id="download-csv-btn"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>Download annotated CSV</button>
+          </div>
+          <div id="report-body"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand brand--footer" href="#main" aria-label="BOQGuard home">
+          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-logo"></use></svg></span>
+          <span class="brand-text">BOQ<span>Guard</span></span>
+        </a>
+        <p>Catch BOQ errors before they become construction losses.</p>
+      </div>
+      <div class="footer-notes">
+        <p><strong>Built with help from Nexus.</strong> The audit checks are deterministic, rules-based code — no AI or LLM is used at audit time.</p>
+        <p>BOQGuard is a checking aid, not a quantity surveyor or a professional certification. Your BOQ stays in this browser tab.</p>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>BOQGuard v1.0.0</span>
+      <span>No accounts · No payments · No PDF parsing</span>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

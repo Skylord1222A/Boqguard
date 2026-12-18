@@ -1,0 +1,16 @@
+{
+  "name": "boqguard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Deterministic, rules-based bill-of-quantities quality-assurance tool with a zero-dependency Node server and single-page UI.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}
