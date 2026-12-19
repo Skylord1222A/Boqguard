@@ -214,3 +214,60 @@ Bugs fixed, tests extended and passing, hard-test suite passing. Changes committ
 ### Outcome
 
 All four tester-feedback improvements implemented, documented and covered by tests. Sample findings remain unchanged. Changes committed and pushed to `origin/main`; the commit SHA is reported in the delivery note for this task.
+
+---
+
+## 2026-12-19 01:30:00 +01:00 — Final hard test, load test and bug fix
+
+- **Task:** Final hard test of BOQGuard with no new features: verify sample findings, sections, lump sums, parser edge cases, duplicates, reconciliation, checklist, rate outliers, report/client summary/CSV, mobile layout and health; add a load test of 100 sequential + 50 concurrent audits reporting failures and response times; fix only real bugs; run `node --test`; update README and NEXUS_LOG; commit and push if clean.
+- **Agent:** OpenCode coding agent
+- **Nexus model option:** Nexus Auto (`nexus-fireworks` / `auto`)
+- **Usage note:** No token, cost or usage figures are recorded here because none were measured or provided.
+- **Secrets:** No `.env`, key or password file was read.
+
+### Hard-test coverage
+
+- Sample BOQ: 7 line items, 2 arithmetic errors (Cement understated ₦228,000.00; Granite overstated ₦44,800.00), 1 exact duplicate (lines 3 and 8), grand-total discrepancy ₦100,000.00, checklist prompts DPM + nails, 0 rate outliers, 7 not benchmarked; reconciliation (a) ₦4,336,800.00, (b) ₦4,436,800.00, (c) ₦4,620,000.00; provisional (d) ₦4,224,000.00 only after confirming `dup-L3-L8`.
+- Sections: numbered/repeated/single-field headers, per-line section tracking, exact duplicates within a section, exact cross-section matches marked `requires-review`, similar cross-section descriptions ignored, same-section possible duplicate alongside cross-section review prompt.
+- Lump sums: Item/LS, Provisional Sum, Prime Cost/PC Sum, PC Sum, P C Sum, Contingency, Allowance, Client-supplied, Free issue, Carting away and unit LS; no missing qty/rate or arithmetic flags; listed separately; stated amounts included in totals (b) and (c); malformed lump-sum amounts rejected; lump-sums-only BOQ works.
+- Parser edge cases: CSV/TSV/pipe, BOM/CRLF/blank physical line numbers, quoted commas/escaped quotes, currency symbols/codes, thousands separators, decimal quantities/rates, negative rejection, malformed lines rejected with reasons, empty/header-only/oversize limits.
+- Duplicates and reconciliation: exact/possible/requires-review classification, duplicate confirmation only affecting provisional total, arithmetic adjustment, grand-total variance and notes.
+- Checklist: concrete/slab, ground-floor/DPM, reinforcement/binding wire, timber formwork/nails, suspended slab no DPM, statuses and no invented amounts.
+- Rate outliers: reference array/object keys, threshold boundary, above/below, zero reference, invalid reference, BOQ rates unchanged.
+- Report/client summary/CSV: plain-text report, client-safe plain language/no jargon and conditional provisional total, confidentiality note, annotated CSV annotations, rejected lines and formula-injection protection.
+- Mobile layout: headless Chrome at 390×844 with sample and complex section/lump-sum/cross-section input; `scrollWidth === clientWidth === 390`, no unintended overflow, no console errors, CSV download toast confirmed.
+- Health/API: `GET /api/health`, sample `/api/audit`, options, malformed/oversized requests, static assets and security headers covered by `node --test` and hard-test probes.
+
+### Real bug found and fixed
+
+1. **Malformed rows with all trailing fields empty were silently treated as section headers.**
+   - Example: `Cement 50kg bags,,,,` was accepted as a section named “Cement 50kg bags” instead of being rejected for empty quantity/unit/rate/amount.
+   - Fix: multi-field rows with empty trailing fields now require a recognised section label (`looksLikeSectionLabel`) to be treated as section headers; otherwise they continue through normal validation and are rejected with the original line number and reason. Common title-case section headings (including excavation, piling, waterproofing, plastering, screeding, glazing, renovation, alteration and similar) were added to the section keyword list so legitimate headings still work.
+   - Regression test added in `test/engine.test.js` for malformed empty-field rows and title-case section headings.
+
+### Load test added
+
+- New file `test/load.test.js` using a local `createAppServer()` instance and the sample BOQ:
+  - **100 sequential `/api/audit` requests:** requests 100, failures 0, min 2.39ms, avg 15.87ms, median 10ms, p95 28.84ms, max 455.14ms, total 1589.47ms.
+  - **50 concurrent `/api/audit` requests:** requests 50, failures 0, min 298.36ms, avg 335.52ms, median 316.75ms, p95 380.66ms, max 381.58ms, total 415.02ms.
+  - Every response was checked for HTTP 200 and the expected sample findings; failure samples are reported by the test diagnostic if any occur.
+
+### Files changed
+
+- `lib/engine.js` — section header recognition fix and expanded common section keywords.
+- `test/engine.test.js` — regression test for malformed empty-field rows and title-case section headings.
+- `test/load.test.js` — new sequential/concurrent load test with failure and response-time reporting.
+- `README.md` — documented the parser edge-case fix, load test, section heading behaviour and updated project structure.
+- `NEXUS_LOG.md` — this entry.
+
+### Tests and verification
+
+- **Command:** `node --test`
+- **Result:** tests 62, pass 62, fail 0, cancelled 0, skipped 0, todo 0
+- **Exit code:** 0
+- **Syntax checks:** `node --check public/app.js` and `node --check lib/engine.js` passed.
+- **Git diff check:** `git diff --check` clean.
+
+### Outcome
+
+Final hard test complete; one real parser bug fixed with regression coverage, load test added with zero failures, all 62 tests passing, documentation updated, changes committed and pushed to `origin/main`. The commit SHA is reported in the delivery note for this task.

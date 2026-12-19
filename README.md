@@ -219,7 +219,7 @@ Parser behaviour:
 
 - Delimiter is auto-detected from unquoted separators across the non-empty lines.
 - A header row is optional. Header synonyms such as `Description`, `Qty`, `UOM`, `Unit rate` and `Total` are recognised. Repeated header rows are skipped.
-- Section header rows are recognised and tracked per line. A row whose first column is a section name and whose other columns are empty (for example `SUBSTRUCTURE,,,,` or `SUPERSTRUCTURE,,,,`) starts a section. Single-field section labels are recognised for common headings such as `Substructure`, `Superstructure`, `Section A:`, `Bill 1`, `Ground Floor`, `Electrical` and similar; repeated section names reuse the same section.
+- Section header rows are recognised and tracked per line. A row whose first column is a recognised section name and whose other columns are empty (for example `SUBSTRUCTURE,,,,` or `SUPERSTRUCTURE,,,,`) starts a section. Single-field section labels use the same recognition. Common headings include `Substructure`, `Superstructure`, `Section A:`, `Bill 1`, `Ground Floor`, `Excavation`, `Piling`, `Waterproofing`, `Electrical` and similar; repeated section names reuse the same section. A malformed item row whose trailing fields are all empty (for example `Cement 50kg bags,,,,`) is rejected with its line number and an empty-field reason instead of being silently treated as a section header.
 - Lump-sum rows (see **Lump-sum lines** above) are parsed separately with their stated amount and section, and listed as **Lump sums reviewed**. Missing quantity/rate on these rows is not an error, and quantity × rate arithmetic is not checked for them.
 - Quoted fields may contain the delimiter, including commas in descriptions: `"Cement, OPC 42.5R (50kg)",10,bags,9500,95000`. Doubled quotes inside a quoted field become a literal quote.
 - Currency symbols and codes (for example `₦`, `$`, `€`, `£`, `NGN`, `USD`) and thousands separators are accepted in rate, amount, total and reference-rate fields. Standard `1,234,567.89` and `1.234.567,89` grouping is handled.
@@ -369,6 +369,7 @@ The `node:test` suite covers:
 - three reconciliation figures and one-line adjustments
 - exact, possible and requires-review duplicates with both line numbers
 - section headers tracked per line, repeated section headers, duplicates only within the same section, and exact cross-section matches marked requires review
+- malformed rows with all trailing fields empty rejected instead of becoming section headers; common title-case section headings recognised
 - lump-sum lines (Item/LS, Provisional Sum, Prime Cost/PC Sum, contingency, allowance, client-supplied, carting away and unit LS) listed separately, skipping missing quantity/rate/arithmetic checks while staying in totals
 - client-safe summary plain language, required sections, provisional-total visibility and confidentiality note
 - provisional duplicate exclusion only after explicit confirmation
@@ -386,6 +387,7 @@ The `node:test` suite covers:
 - annotated CSV annotations, confirmations, rejected lines and formula-injection protection
 - health endpoint, audit API, static assets, security headers, oversized requests, wrong methods and path traversal refusal
 - server binding configuration (`0.0.0.0` when `PORT` is set, `127.0.0.1:3000` otherwise)
+- load test (`test/load.test.js`): 100 sequential and 50 concurrent `/api/audit` requests with zero failures and reported min/avg/median/p95/max/total response times
 
 The final test run's pass/fail counts and exit code are recorded in `NEXUS_LOG.md` and in the delivery note for this task.
 
@@ -435,7 +437,8 @@ boqguard/
 │   └── favicon.svg
 ├── test/
 │   ├── engine.test.js     # Parser, checks, reconciliation, reports, CSV
-│   └── server.test.js     # HTTP API, static serving, security and binding config
+│   ├── server.test.js     # HTTP API, static serving, security and binding config
+│   └── load.test.js       # 100 sequential + 50 concurrent audit load test with timings
 ├── package.json           # No dependencies; start/test scripts
 ├── README.md
 └── NEXUS_LOG.md           # Task log

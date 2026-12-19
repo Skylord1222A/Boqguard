@@ -994,6 +994,34 @@ test('section headers are tracked per line; duplicates compare within a section 
   assert.equal(confirmed.reconciliation.provisionalCorrectedTotal, r.reconciliation.correctedTotal - 220000);
 });
 
+test('malformed rows with all trailing fields empty are rejected, not silently treated as section headers', () => {
+  const r = engine.auditBOQ([
+    HEADER,
+    'Cement 50kg bags,,,,',
+    'Sharp sand,18,m3,22000,396000'
+  ].join('\n'));
+  assert.equal(r.ok, true);
+  assert.equal(r.lines.length, 1);
+  assert.equal(r.lines[0].lineNumber, 3);
+  assert.equal(r.sections.length, 0);
+  assert.equal(r.rejectedLines.length, 1);
+  assert.equal(r.rejectedLines[0].lineNumber, 2);
+  assert.match(r.rejectedLines[0].reason, /Quantity is empty/);
+  assert.equal(r.dashboard.overallStatus.code, 'incomplete');
+
+  const headings = engine.auditBOQ([
+    HEADER,
+    'Excavation,,,,',
+    'Piling',
+    'Waterproofing,,,,',
+    'Cement 50kg bags,10,bags,9500,95000'
+  ].join('\n'));
+  assert.equal(headings.ok, true);
+  assert.equal(headings.rejectedLines.length, 0);
+  assert.deepEqual(headings.sections.map((s) => s.name), ['Excavation', 'Piling', 'Waterproofing']);
+  assert.equal(headings.lines[0].section, 'Waterproofing');
+});
+
 test('similar descriptions in different sections are not treated as duplicates', () => {
   const r = engine.auditBOQ([
     HEADER,
